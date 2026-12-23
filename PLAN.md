@@ -1,6 +1,6 @@
 # Ledgerline: subscription billing platform
 
-Working name. Hosted on the second, empty Cloudflare account at a `workers.dev` address, with `billing.baniamin.com` redirecting to it. Status: **Stages 1 and 2 are live at [billing.baniamin.com](https://billing.baniamin.com).**
+Working name. Hosted on the second, empty Cloudflare account at a `workers.dev` address, with `billing.baniamin.com` redirecting to it. Status: **Stages 1, 2 and 3 are live at [billing.baniamin.com](https://billing.baniamin.com).**
 
 ## Goal
 
@@ -143,6 +143,13 @@ Done when: a new Spring Boot app can create a subscription and verify a webhook 
 - Saved workspaces are also in test mode, with their own daily limit, and are deleted after 90 days without use.
 - Invitations are links that the owner sends, because no email is collected.
 - Audit entries for billing changes are saved together with the change. Team changes are written just after, because they happen in another object.
+
+### What changed while building Stage 3
+
+- The API documentation is a page in the app, written as data. A test checks that it covers every address and makes its example answers with the real code.
+- The Java client reads those same examples in its tests, so the two cannot drift apart.
+- A customer portal link keeps its secret after the `#`, works for an hour and reaches one customer only. A customer can cancel at the period end but not at once.
+- The starter is not on Maven Central. It is installed from the `java` folder.
 
 ## Testing
 

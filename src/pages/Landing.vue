@@ -6,6 +6,7 @@ import { prorate } from '../../shared/money'
 import type { InvoiceLine } from '../../shared/types'
 import { api, ApiError, chooseWorkspace } from '../lib/api'
 import { reset } from '../lib/state'
+import { tour } from '../lib/tour'
 import InvoiceLines from '../components/InvoiceLines.vue'
 import LogoMark from '../components/LogoMark.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
@@ -23,6 +24,7 @@ async function start() {
     await api.startDemo()
     chooseWorkspace(null)
     reset()
+    tour.value = 0
     router.push('/app')
   } catch (error) { problem.value = error instanceof ApiError ? error.message : 'The demo could not start. Please try again.' }
   busy.value = false
@@ -43,7 +45,7 @@ const total = lines[0]!.amount + lines[1]!.amount
 
 <template>
   <div class="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
-    <header class="flex items-center justify-between gap-4 py-5"><span class="flex items-center gap-3"><LogoMark /><span class="font-display text-lg font-semibold">Ledgerline</span></span><span class="flex items-center gap-4"><RouterLink to="/account" class="link text-sm">Sign in</RouterLink><ThemeToggle /></span></header>
+    <header class="flex items-center justify-between gap-4 py-5"><span class="flex items-center gap-3"><LogoMark /><span class="font-display text-lg font-semibold">Ledgerline</span></span><span class="flex items-center gap-4"><RouterLink to="/docs" class="link text-sm">API docs</RouterLink><RouterLink to="/account" class="link text-sm">Sign in</RouterLink><ThemeToggle /></span></header>
     <main>
       <div class="grid items-center gap-12 py-10 lg:grid-cols-[1.1fr_1fr] lg:py-20">
         <div>
@@ -54,7 +56,7 @@ const total = lines[0]!.amount + lines[1]!.amount
             <button :key="String(running)" class="btn" :class="running ? 'btn-ghost' : 'btn-primary'" :disabled="busy" @click="start">{{ busy ? 'Preparing sample data…' : running ? 'Start a new one' : 'Start the demo' }}</button>
           </div>
           <p v-if="problem" class="mt-4 text-sm text-danger" role="alert">{{ problem }}</p>
-          <p class="mt-4 text-sm text-muted">No sign-up. Your demo is private to this browser and deleted after a day. <RouterLink to="/account" class="link">Create an account</RouterLink> to keep a workspace and share it with a team.</p>
+          <p class="mt-4 text-sm text-muted">It starts with a two-minute tour. No sign-up. Your demo is private to this browser and deleted after a day. <RouterLink to="/account" class="link">Create an account</RouterLink> to keep a workspace and share it with a team.</p>
         </div>
         <section class="card p-6" aria-label="Example of a plan change">
           <h2 class="text-lg font-semibold">Three more seats, halfway through January</h2>

@@ -21,7 +21,7 @@ function into(prefix: string, id: string, what: string): number {
 }
 
 export class Webhooks {
-  constructor(private db: Db, private wall: () => number = Date.now) {}
+  constructor(private db: Db, private wall: () => number = () => Date.now()) {}
 
   endpoints(): WebhookEndpoint[] { return this.db.all<EndpointRow>('SELECT * FROM endpoints WHERE removed = 0 ORDER BY id').map(endpointView) }
 

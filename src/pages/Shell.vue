@@ -6,6 +6,8 @@ import { clock, ended, loadMe, me, refresh, role, useData } from '../lib/state'
 import { ROLE_NAMES } from '../lib/format'
 import ClockBar from '../components/ClockBar.vue'
 import LogoMark from '../components/LogoMark.vue'
+import TourPanel from '../components/TourPanel.vue'
+import { tour } from '../lib/tour'
 import ThemeToggle from '../components/ThemeToggle.vue'
 
 const router = useRouter()
@@ -22,16 +24,19 @@ function open(id: string) {
 }
 
 const hoursLeft = computed(() => (clock.value ? Math.max(1, Math.round((clock.value.expiresAt - Date.now()) / 3_600_000)) : null))
+const touring = computed(() => tour.value !== null && !current)
 const used = computed(() => (clock.value ? Math.min(100, Math.round((clock.value.rowsUsed / clock.value.rowsLimit) * 100)) : 0))
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+  <div class="mx-auto max-w-6xl px-4 pb-16 sm:px-6" :class="{ 'pb-80!': touring }">
+    <TourPanel v-if="touring && !ended" />
     <header class="flex items-center justify-between gap-4 py-5">
       <RouterLink to="/" class="flex items-center gap-3"><LogoMark /><span class="font-display text-lg font-semibold" :class="{ 'max-sm:sr-only': me?.account }">Ledgerline</span></RouterLink>
       <div class="flex items-center gap-4">
         <p v-if="clock?.saved" class="hidden text-xs text-muted md:block">{{ role ? ROLE_NAMES[role] : '' }} · {{ used }}% of today's changes used</p>
         <p v-else-if="hoursLeft" class="hidden text-xs text-muted md:block">Demo, deleted in {{ hoursLeft }}h · {{ used }}% of its size used</p>
+        <button v-if="!current && !touring" class="link text-sm" @click="tour = 0">Tour</button>
         <select v-if="me?.account" class="field btn-sm !w-auto max-w-40" aria-label="Workspace" :value="current ?? ''" @change="open(($event.target as HTMLSelectElement).value)">
           <option v-if="!current || me.demo" value="">Demo</option>
           <option v-for="w in me.workspaces" :key="w.id" :value="w.id">{{ w.name }}</option>

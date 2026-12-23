@@ -1,6 +1,6 @@
 import type {
   ApiFailure, ApiKey, AuditEntry, BillingEvent, Card, ChangePreview, Clock, Coupon, CreditMethod, Customer, Delivery, EventType, Invoice, InvoiceDetail, LedgerEntry, ListPage,
-  Me, Overview, Price, Product, Role, Subscription, Team, WebhookEndpoint, WorkspaceSummary,
+  Me, Overview, PortalHome, PortalInvoice, PortalSession, Price, Product, Role, Subscription, Team, WebhookEndpoint, WorkspaceSummary,
 } from '../../shared/types'
 
 export class ApiError extends Error {
@@ -16,11 +16,11 @@ export function chooseWorkspace(id: string | null) {
   try { if (id) localStorage.setItem(STORED, id); else localStorage.removeItem(STORED) } catch { /* private mode */ }
 }
 
-async function call<T>(method: string, path: string, body?: unknown, workspace = current): Promise<T> {
+async function call<T>(method: string, path: string, body?: unknown, workspace = current, bearer?: string): Promise<T> {
   let res: Response
   try {
     res = await fetch(path, {
-      method, headers: { ...(workspace ? { 'Ledgerline-Workspace': workspace } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      method, headers: { ...(bearer === undefined ? {} : { Authorization: `Bearer ${bearer}` }), ...(workspace ? { 'Ledgerline-Workspace': workspace } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
   } catch {
@@ -86,6 +86,7 @@ export const api = {
   customer: (id: string) => get<Customer>(`/customers/${id}`),
   createCustomer: (input: Pick<Customer, 'name' | 'email' | 'currency' | 'card'>) => post<Customer>('/customers', input),
   setCard: (id: string, card: Card) => post<Customer>(`/customers/${id}/card`, { card }),
+  openPortal: (customerId: string, returnUrl?: string) => post<PortalSession>('/portal-sessions', { customerId, returnUrl }),
   subscriptions: (customerId?: string) => list<Subscription>('/subscriptions', { customerId }),
   subscribe: (input: PlanChoice & { customerId: string; coupon?: string }) => post<Subscription>('/subscriptions', input),
   preview: (id: string, plan: PlanChoice) => post<ChangePreview>(`/subscriptions/${id}/preview`, plan),
@@ -106,4 +107,19 @@ export const api = {
   removeWebhook: (id: string) => call('DELETE', `/v1/webhook-endpoints/${id}`),
   deliveries: (before?: string) => get<ListPage<Delivery>>('/deliveries', { before }),
   resend: (id: string) => post<Delivery>(`/deliveries/${id}/resend`),
+}
+
+/** What a customer can do with a portal link. */
+export function portalApi(token: string) {
+  const to = <T>(method: string, path: string, body?: unknown) => call<T>(method, `/api/portal${path}`, body, null, token)
+  return {
+    home: () => to<PortalHome>('GET', ''),
+    setCard: (card: Card) => to<Customer>('POST', '/card', { card }),
+    preview: (id: string, plan: PlanChoice) => to<ChangePreview>('POST', `/subscriptions/${id}/preview`, plan),
+    change: (id: string, plan: PlanChoice) => to<Subscription>('POST', `/subscriptions/${id}/change`, plan),
+    cancel: (id: string) => to<Subscription>('POST', `/subscriptions/${id}/cancel`, {}),
+    resume: (id: string) => to<Subscription>('POST', `/subscriptions/${id}/resume`, {}),
+    invoice: (id: string) => to<PortalInvoice>('GET', `/invoices/${id}`),
+    pay: (id: string) => to<PortalInvoice>('POST', `/invoices/${id}/pay`, {}),
+  }
 }

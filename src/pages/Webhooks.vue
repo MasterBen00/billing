@@ -4,6 +4,7 @@ import { WEBHOOK_RETRY_MINUTES } from '../../shared/limits'
 import { EVENT_TYPES, type Delivery, type EventType } from '../../shared/types'
 import { api } from '../lib/api'
 import { formatDateTime } from '../lib/format'
+import { VERIFY_NODE } from '../lib/samples'
 import { act, canEdit, useData } from '../lib/state'
 import CopyButton from '../components/CopyButton.vue'
 import Modal from '../components/Modal.vue'
@@ -47,15 +48,6 @@ async function add() {
   if (hook) { secret.value = hook.secret; form.url = ''; modal.value?.close() }
 }
 const wait = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${minutes / 60} h`)
-const example = `import { createHmac, timingSafeEqual } from 'node:crypto'
-
-// body is the raw text of the request, before parsing it as JSON
-export function verify(secret, signature, body) {
-  const [, time, sent] = /^t=(\\d+),v1=([0-9a-f]{64})$/.exec(signature) ?? []
-  if (!time || Math.abs(Date.now() / 1000 - time) > 300) return false
-  const expected = createHmac('sha256', secret).update(time + '.' + body).digest()
-  return timingSafeEqual(expected, Buffer.from(sent, 'hex'))
-}`
 </script>
 
 <template>
@@ -95,9 +87,9 @@ export function verify(secret, signature, body) {
   </section>
 
   <section class="mt-10">
-    <div class="mb-3 flex items-center justify-between gap-4"><h2 class="text-lg font-semibold">Check the signature</h2><CopyButton :text="example" label="Copy code" /></div>
+    <div class="mb-3 flex items-center justify-between gap-4"><h2 class="text-lg font-semibold">Check the signature</h2><CopyButton :text="VERIFY_NODE" label="Copy code" /></div>
     <p class="mb-3 max-w-2xl text-sm text-muted">Compare the <code class="font-mono text-fg">Ledgerline-Signature</code> header before trusting a request. An event can arrive twice, so remember each <code class="font-mono text-fg">Ledgerline-Event-Id</code> you have handled.</p>
-    <pre class="code" tabindex="0">{{ example }}</pre>
+    <pre class="code" tabindex="0">{{ VERIFY_NODE }}</pre>
   </section>
 
   <Modal ref="modal" title="Add a webhook">

@@ -1,8 +1,9 @@
 import { DurableObject } from 'cloudflare:workers'
 import { DAY, HOUR, LIMITS } from '../shared/limits'
-import type { AuditEntry, ListPage, Role } from '../shared/types'
+import type { AuditEntry, InvoiceDetail, ListPage, PortalInvoice, Role } from '../shared/types'
 import { Billing, BillingError } from './billing'
-import { SCHEMA, type Db } from './db'
+import { PORTAL_TABLE, SCHEMA, type Db } from './db'
+import { Portal } from './portal'
 import { changes, failure, route, type ApiRequest, type ApiResult } from './routes'
 import { seed, SEED_DAYS } from './seed'
 import { deliver, Webhooks } from './webhooks'
@@ -29,6 +30,8 @@ export class Workspace extends DurableObject<Env> {
   private db: Db
   private billing: Billing
   private webhooks: Webhooks
+  private portal: Portal
+  private upgraded = false
   /** When the one alarm is set for, if known. Setting it costs a written row. */
   private alarmAt: number | null = null
   /** Rows this workspace may still write today, reserved from the shared allowance. Losing it only wastes a little. */
@@ -50,6 +53,7 @@ export class Workspace extends DurableObject<Env> {
     }
     this.webhooks = new Webhooks(this.db)
     this.billing = new Billing(this.db, (id, type) => this.webhooks.enqueue(id, type))
+    this.portal = new Portal(this.db, this.billing)
   }
 
   async create(input: { kind: 'demo'; sessionHash: string } | { kind: 'saved'; id: string; name: string; sample: boolean }): Promise<{ expiresAt: number }> {
@@ -72,9 +76,25 @@ export class Workspace extends DurableObject<Env> {
   async call(req: Call): Promise<ApiResult> {
     return this.answer(req.caller, async (person) => {
       const action = changes(req)
-      if (action === null) return route({ billing: this.billing, webhooks: this.webhooks }, req)
+      if (action === null) return this.route(req)
       if (person.role === 'viewer') throw new BillingError(403, 'read_only', 'Your role can look at this workspace but not change it.')
-      return this.write(req, person, action)
+      return this.write(req, person.name, action)
+    })
+  }
+
+  /** For a customer holding a portal link. */
+  async visit(secretHash: string, req: ApiRequest): Promise<ApiResult> {
+    const visitor = this.exists() ? this.portal.visitor(secretHash) : null
+    if (!visitor) return { status: 401, body: failure('link_expired', 'This link has expired. Go back and open the page again.') }
+    this.touch()
+    return this.guard(async () => {
+      if (req.method === 'GET' && req.path === '') return { status: 200, body: this.portal.home(visitor) }
+      const inner = this.portal.translate(req, visitor)
+      const action = changes(inner)
+      const result = action === null ? this.route(inner) : await this.write(inner, `Customer ${this.billing.customer(visitor.customerId).name}`, action)
+      if (!inner.path.startsWith('/invoices/')) return result
+      const { ledger: _ledger, creditable: _creditable, ...invoice } = result.body as InvoiceDetail
+      return { status: result.status, body: invoice satisfies PortalInvoice }
     })
   }
 
@@ -129,8 +149,12 @@ export class Workspace extends DurableObject<Env> {
     const person = this.exists() ? this.person(caller) : null
     if (!person) return { status: 401, body: failure('unauthorized', 'This workspace no longer exists or the key is not valid.') }
     this.touch()
+    return this.guard(() => work(person))
+  }
+
+  private async guard(work: () => Promise<ApiResult>): Promise<ApiResult> {
     try {
-      return await work(person)
+      return await work()
     } catch (error) {
       if (error instanceof BillingError) return { status: error.status, body: failure(error.code, error.message) }
       throw error
@@ -169,7 +193,9 @@ export class Workspace extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(at)
   }
 
-  private async write(req: Call, person: Person, action: string): Promise<ApiResult> {
+  private route(req: ApiRequest): ApiResult { return route({ billing: this.billing, webhooks: this.webhooks, portal: this.portal }, req) }
+
+  private async write(req: ApiRequest & Pick<Call, 'idempotency'>, actor: string, action: string): Promise<ApiResult> {
     await this.reserve()
     const result = this.change((): ApiResult => {
       if (req.idempotency) {
@@ -180,9 +206,10 @@ export class Workspace extends DurableObject<Env> {
         }
       }
       if (this.billing.clock().target !== null) throw new BillingError(409, 'clock_moving', 'The clock is still moving. Try again in a moment.')
-      const answer = route({ billing: this.billing, webhooks: this.webhooks }, req)
-      const { id } = (answer.body ?? {}) as { id?: unknown }
-      this.log(person.name, action, typeof id === 'string' ? id : null)
+      const answer = this.route(req)
+      const { id, customerId } = (answer.body ?? {}) as { id?: unknown; customerId?: unknown }
+      const object = id ?? customerId
+      this.log(actor, action, typeof object === 'string' ? object : null)
       if (req.idempotency && answer.status < 300) {
         this.db.all('INSERT INTO idempotency (key, request_hash, status, body) VALUES (?, ?, ?, ?)', req.idempotency.key, req.idempotency.requestHash, answer.status, JSON.stringify(answer.body))
       }
@@ -240,7 +267,12 @@ export class Workspace extends DurableObject<Env> {
 
   /** A demo made before the current tables counts as ended. It would be deleted within a day anyway. */
   private exists(): boolean {
-    return this.ctx.storage.sql.exec("SELECT 1 FROM sqlite_master WHERE name = 'workspace' AND sql LIKE '%schema_version%'").toArray().length > 0
+    const found = this.ctx.storage.sql.exec("SELECT 1 FROM sqlite_master WHERE name = 'workspace' AND sql LIKE '%schema_version%'").toArray().length > 0
+    if (found && !this.upgraded) {
+      this.ctx.storage.sql.exec(PORTAL_TABLE)
+      this.upgraded = true
+    }
+    return found
   }
 
   private person(caller: Caller): Person | null {

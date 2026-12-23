@@ -27,12 +27,17 @@ const router = createRouter({
       ],
     },
     { path: '/account', component: () => import('./pages/Account.vue'), meta: title('Account') },
+    { path: '/docs', component: () => import('./pages/Docs.vue'), meta: title('API documentation') },
+    { path: '/portal', component: () => import('./pages/Portal.vue'), meta: title('Your billing') },
     { path: '/join', component: () => import('./pages/Join.vue'), meta: title('Join a team') },
     { path: '/:path(.*)*', redirect: '/' },
   ],
-  scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? undefined : { top: 0 }),
+  scrollBehavior: (to, from, saved) => saved ?? (to.hash && to.path !== '/portal' && to.path !== '/join' ? { el: to.hash } : to.path === from.path ? undefined : { top: 0 }),
 })
 router.afterEach((to) => {
   document.title = to.meta.title ? `${to.meta.title as string} · Ledgerline` : 'Ledgerline · Subscription billing you can fast-forward'
 })
+// After a deploy, a tab that was already open asks for page files that are gone. A full load gets the new ones.
+// Not on the first page, where trying again would never end.
+router.onError((_error, to) => { if (router.currentRoute.value.matched.length) location.assign(to.fullPath) })
 createApp(App).use(router).mount('#app')

@@ -12,7 +12,10 @@ A subscription billing service in test mode. Visitors get a private workspace wi
 - Signed webhooks that are retried for up to 15 hours and can be sent again.
 - Accounts, teams with owner, developer and read-only roles, and an audit log.
 - A ledger where every transaction adds up to zero.
-- A REST API with keys and `Idempotency-Key`, used by the app itself.
+- A REST API with keys and `Idempotency-Key`, used by the app itself, with documentation at `/docs`.
+- A page where a customer manages their own plan, opened with a link that works for an hour.
+- A guided tour of the demo.
+- A Spring Boot starter and sample app in [`java`](java/README.md).
 
 ## How it works
 
@@ -37,6 +40,10 @@ Each renewal is one database transaction. Running it twice changes nothing, and 
 An event and its deliveries are saved in the same transaction, so neither can exist without the other. The workspace's alarm sends them and tries again after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours. These times are real, not the test clock. A delivery can arrive twice, so receivers should remember `Ledgerline-Event-Id`. The `Ledgerline-Signature` header is `t=<seconds>,v1=<HMAC-SHA256 of "seconds.body">`.
 
 Only public HTTPS names are accepted, never IP addresses. Redirects are not followed and each attempt stops after 5 seconds.
+
+### API documentation
+
+`shared/docs.ts` describes every address. Its test runs each example against the real code and writes the answers to `src/lib/examples.json`, which the page and the Java tests read. After changing the API, run `npx vitest run test/docs.test.ts -u` and check the difference.
 
 ### Rules worth knowing
 

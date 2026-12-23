@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { Billing } from '../worker/billing'
 import { SCHEMA, type Db } from '../worker/db'
+import { Portal } from '../worker/portal'
 import { Webhooks } from '../worker/webhooks'
 
 export const START = Date.UTC(2027, 0, 1)
@@ -25,14 +26,15 @@ export function open(clock = START) {
     },
     takeWritten: () => 0,
   }
-  const webhooks = new Webhooks(db)
+  const webhooks = new Webhooks(db, () => clock)
   const billing = new Billing(db, (id, type) => webhooks.enqueue(id, type))
+  const portal = new Portal(db, billing, () => clock)
   const moveTo = (to: number) => {
     billing.startClock(to)
     while (db.transaction(() => billing.stepClock()));
   }
   const dump = () => JSON.stringify(['workspace', 'customers', 'subscriptions', 'invoices', 'payments', 'ledger', 'events', 'coupons', 'credit_notes', 'usage_events', 'endpoints', 'deliveries'].map((t) => sqlite.prepare(`SELECT * FROM ${t}`).all()))
-  return { sqlite, db, billing, webhooks, moveTo, dump }
+  return { sqlite, db, billing, webhooks, portal, moveTo, dump }
 }
 
 /** The rules from PLAN.md, checked straight against the tables. Returns the problems found. */

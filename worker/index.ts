@@ -1,4 +1,5 @@
 //   /api/...   demos, accounts, teams and keys, for the browser only
+//   /api/portal the page of one customer, with a short-lived link
 //   /v1/...    the billing API, with an API key or a browser session
 // A browser is either in its demo, or in the saved workspace named by the Ledgerline-Workspace header.
 // Everything else is the Vue app.
@@ -314,6 +315,21 @@ app.post('/api/invites/accept', async (c) => {
   return send(c, result)
 })
 
+// ---- The customer portal ----------------------------------------------------
+
+app.all('/api/portal/*', portal)
+app.all('/api/portal', portal)
+async function portal(c: C) {
+  const link = /^Bearer ([0-9a-f]{20})_([0-9a-f]{48})$/.exec(c.req.header('Authorization') ?? '')
+  if (!link) return c.json(failure('link_expired', 'This link is not complete. Go back and open the page again.'), 401)
+  if (!(await c.env.API_LIMITER.limit({ key: link[1]! })).success) return c.json(failure('rate_limited', 'Too many requests. Wait a minute and try again.'), 429)
+  const text = c.req.method === 'GET' ? '' : await readBody(c)
+  const body = text === null ? null : parse(text)
+  if (!body) return c.json(failure('invalid_request', 'The request is not valid JSON.'), 400)
+  const path = new URL(c.req.url).pathname.slice('/api/portal'.length)
+  return send(c, await workspace(c.env, link[1]!).visit(await sha256(link[2]!), { method: c.req.method, path, query: {}, body: body.value }) as ApiResult)
+}
+
 // ---- The API ----------------------------------------------------------------
 
 app.all('/v1/*', async (c) => {
@@ -334,6 +350,8 @@ app.all('/v1/*', async (c) => {
 
   return send(c, await workspace(c.env, session.workspace).call({
     method, path, query: Object.fromEntries(url.searchParams), body: body.value, caller: session.caller,
+    // The secret goes after the #, so it is never sent to a server as part of an address.
+    portalLink: `${url.origin}/portal#${session.workspace}_`,
     ...(key === undefined ? {} : { idempotency: { key, requestHash: await sha256(`${path}\n${text}`) } }),
   }))
 })

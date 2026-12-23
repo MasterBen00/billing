@@ -5,6 +5,7 @@ import type { Card, Subscription } from '../../shared/types'
 import { api } from '../lib/api'
 import { discountText, formatDate, money, priceText, seats, units } from '../lib/format'
 import { act, canEdit, useData } from '../lib/state'
+import CopyButton from '../components/CopyButton.vue'
 import EventList from '../components/EventList.vue'
 import Modal from '../components/Modal.vue'
 import PlanForm from '../components/PlanForm.vue'
@@ -29,6 +30,14 @@ async function pay() {
   busy.value = false
   if (invoice) (await import('../lib/toast')).notify(invoice.status === 'paid' ? 'Invoice paid' : `Payment failed. ${invoice.payments.at(-1)?.failure ?? ''}`, invoice.status === 'paid' ? 'ok' : 'error')
 }
+const portal = ref('')
+const portalModal = ref<InstanceType<typeof Modal>>()
+async function openPortal() {
+  busy.value = true
+  const session = await act(() => api.openPortal(id))
+  busy.value = false
+  if (session) { portal.value = session.url; portalModal.value?.open() }
+}
 const usage = reactive({ id: '', subscription: '', quantity: 1000 })
 const usageModal = ref<InstanceType<typeof Modal>>()
 function openUsage(s: Subscription) { Object.assign(usage, { subscription: s.id, id: `report-${Date.now().toString(36)}` }); usageModal.value?.open() }
@@ -48,7 +57,7 @@ const when = (s: Subscription) => s.status === 'canceled' ? `Ended ${formatDate(
   <p v-if="error" class="text-danger">{{ error }}</p>
   <template v-if="data">
     <RouterLink to="/app/customers" class="link text-sm">All customers</RouterLink>
-    <h1 class="mt-2 text-3xl font-semibold">{{ data.customer.name }}</h1>
+    <div class="mt-2 flex flex-wrap items-center justify-between gap-3"><h1 class="text-3xl font-semibold">{{ data.customer.name }}</h1><button v-if="canEdit" class="btn btn-ghost btn-sm" :disabled="busy" @click="openPortal">Open customer portal</button></div>
     <p class="mt-1 text-sm text-muted">{{ data.customer.email }}<template v-if="data.customer.credit"> · {{ money(data.customer.credit, data.customer.currency) }} credit for the next invoice</template></p>
 
     <div v-if="open" class="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-danger/40 bg-danger/10 p-4">
@@ -109,6 +118,10 @@ const when = (s: Subscription) => s.status === 'canceled' ? `Ended ${formatDate(
       </div>
     </div>
     <Modal ref="modal" :title="editing ? 'Change plan' : 'Start a subscription'"><PlanForm v-if="formKey" :key="formKey" :customer="data.customer" :prices="data.prices" :coupons="data.coupons" :subscription="editing" @done="modal?.close()" /></Modal>
+    <Modal ref="portalModal" title="Customer portal">
+      <p class="text-sm text-muted">This is the page {{ data.customer.name }} would use to change plan, update the card or cancel. The link works for an hour.</p>
+      <div class="mt-5 flex flex-wrap gap-2"><a :href="portal" target="_blank" rel="noopener" class="btn btn-primary" @click="portalModal?.close()">Open it</a><CopyButton :text="portal" label="Copy link" :small="false" /></div>
+    </Modal>
     <Modal ref="usageModal" title="Report usage">
       <form class="grid gap-4" @submit.prevent="sendUsage">
         <p class="text-sm text-muted">Your app would send this through the API. Send the same report twice and it still counts once.</p>

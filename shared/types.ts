@@ -182,6 +182,20 @@ export interface Delivery {
   nextAt: number | null
   createdAt: number
 }
+export interface PortalSession { url: string; customerId: string; expiresAt: number }
+export interface PortalHome {
+  business: string
+  now: number
+  returnUrl: string | null
+  expiresAt: number
+  customer: Pick<Customer, 'name' | 'email' | 'currency' | 'card' | 'credit'>
+  subscriptions: Subscription[]
+  invoices: Invoice[]
+  /** What they can switch to. */
+  prices: Price[]
+}
+/** An invoice as its customer sees it, without the books behind it. */
+export type PortalInvoice = Omit<InvoiceDetail, 'ledger' | 'creditable'>
 export interface AuditEntry { id: string; actor: string; action: string; objectId: string | null; at: number; clock: number }
 
 export interface WorkspaceSummary { id: string; name: string; role: Role }

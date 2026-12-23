@@ -1,3 +1,4 @@
+import { sign } from '../worker/webhooks'
 import { createHmac } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LIMITS } from '../shared/limits'
@@ -142,4 +143,9 @@ describe('addresses', () => {
     'http://example.com', 'https://localhost/x', 'https://127.0.0.1/', 'https://10.0.0.1', 'https://2130706433/', 'https://0x7f.1/', 'https://[::1]/', 'https://[::ffff:10.0.0.1]/', 'https://169.254.169.254/latest',
     'https://printer.local', 'https://db.internal/', 'https://localhost./', 'https://intranet/', 'https://user:pass@example.com', 'https://example.com:8080/', 'ftp://example.com', 'not a url', 'https://127.0.0.1.', 'https://foo.localhost',
   ])('refuses %s', (url) => expect(urlProblem(url)).toBeTruthy())
+})
+
+/** The same values are in the Java starter's WebhookTest. */
+it('signs the way the Java starter checks', async () => {
+  expect(await sign('whsec_shared', 1_800_000_000, '{"id":"evt_1","summary":"৳99"}')).toBe('t=1800000000,v1=00f6cf576341161a4ee681fd6d92d06f4a9a602693463791a91f9a80f39dcdc7')
 })

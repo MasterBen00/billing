@@ -7,7 +7,12 @@ export interface Db {
   takeWritten(): number
 }
 
-export const SCHEMA = `
+/** Also run on workspaces made before it existed. */
+export const PORTAL_TABLE = `CREATE TABLE IF NOT EXISTS portal_sessions (
+  hash TEXT PRIMARY KEY, customer_id TEXT NOT NULL, return_url TEXT, expires_at INTEGER NOT NULL
+) STRICT, WITHOUT ROWID`
+
+export const SCHEMA = `${PORTAL_TABLE};
 CREATE TABLE workspace (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   -- 'demo' belongs to the browser holding the session; 'saved' to the members of an account workspace.

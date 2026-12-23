@@ -10,6 +10,7 @@ export const LIMITS = {
   apiKeys: 5,
   coupons: 10,
   endpoints: 3,
+  portalSessions: 50,
   maxAmount: 100_000_000,
   maxQuantity: 10_000,
   maxTrialDays: 90,

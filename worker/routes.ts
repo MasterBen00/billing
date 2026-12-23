@@ -4,11 +4,12 @@ import { CURRENCIES } from '../shared/money'
 import { INTERVALS, periodAt } from '../shared/time'
 import { CARDS, EVENT_TYPES, type EventType, type UsageReport } from '../shared/types'
 import { BillingError, type Billing } from './billing'
+import { checkReturnUrl, type Portal } from './portal'
 import type { Webhooks } from './webhooks'
 
-export interface ApiRequest { method: string; path: string; query: Record<string, string>; body: unknown }
+export interface ApiRequest { method: string; path: string; query: Record<string, string>; body: unknown; /** Where a customer portal link starts. */ portalLink?: string }
 export interface ApiResult { status: number; body: unknown }
-export interface Services { billing: Billing; webhooks: Webhooks }
+export interface Services { billing: Billing; webhooks: Webhooks; portal: Portal }
 
 type Fields = Record<string, unknown>
 const invalid = (message: string) => new BillingError(400, 'invalid_request', message)
@@ -53,7 +54,7 @@ function clockTarget(f: Fields, now: number): number {
   return to
 }
 
-type Handler = (b: Billing, id: string, req: ApiRequest, w: Webhooks) => unknown
+type Handler = (b: Billing, id: string, req: ApiRequest, w: Webhooks, p: Portal) => unknown
 const optionalWhole = (f: Fields, name: string, min: number, max: number) => (f[name] === undefined || f[name] === null ? null : whole(f, name, min, max))
 const code = (f: Fields, name: string) => {
   const value = text(f, name, 20).toUpperCase()
@@ -124,6 +125,11 @@ const ROUTES: [method: string, path: string, handler: Handler, action?: string, 
   ['GET', '/customers/:id', (b, id) => b.customer(id)],
   ['POST', '/customers/:id/card', (b, id, { body }) => b.setCard(id, choice(fields(body, ['card']), 'card', CARDS)), 'Changed a test card'],
 
+  ['POST', '/portal-sessions', (_b, _, { body, portalLink }, _w, p) => {
+    const f = fields(body, ['customerId', 'returnUrl'])
+    return p.open(text(f, 'customerId', 40), f.returnUrl === undefined ? null : checkReturnUrl(text(f, 'returnUrl', 500)), portalLink ?? '')
+  }, 'Opened a customer portal', 201],
+
   ['GET', '/subscriptions', (b, _, { query }) => ({ data: b.subscriptions(query.customerId) })],
   ['POST', '/subscriptions', (b, _, { body }) => {
     const f = fields(body, ['customerId', 'priceId', 'quantity', 'trialDays', 'coupon'])
@@ -170,6 +176,7 @@ const ROUTES: [method: string, path: string, handler: Handler, action?: string, 
   ['POST', '/deliveries/:id/resend', (_b, id, _r, w) => w.resend(id), 'Resent a webhook'],
 ]
 
+export const ADDRESSES = ROUTES.map(([method, path]) => `${method} ${path}`)
 const COMPILED = ROUTES.map(([method, path, handler, action, status = 200]) =>
   ({ method, action, pattern: new RegExp(`^${path.replace(':id', '([a-z]+_\\d+)')}$`), handler, status }))
 
@@ -178,13 +185,13 @@ export function changes({ method, path }: ApiRequest): string | null {
   return COMPILED.find((r) => r.method === method && r.pattern.test(path))?.action ?? null
 }
 
-export function route({ billing, webhooks }: Services, req: ApiRequest): ApiResult {
+export function route({ billing, webhooks, portal }: Services, req: ApiRequest): ApiResult {
   let known = false
   for (const { method, pattern, handler, status } of COMPILED) {
     const match = pattern.exec(req.path)
     if (!match) continue
     known = true
-    if (method === req.method) return { status, body: handler(billing, match[1] ?? '', req, webhooks) }
+    if (method === req.method) return { status, body: handler(billing, match[1] ?? '', req, webhooks, portal) }
   }
   return known
     ? { status: 405, body: failure('method_not_allowed', 'This address does not support that method.') }

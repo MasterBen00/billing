@@ -29,17 +29,11 @@ const example = computed(() => `curl ${location.origin}/v1/customers \\
   -H "Content-Type: application/json" \\
   -H "Idempotency-Key: signup-1042" \\
   -d '{"name":"Blue Kite","email":"pay@bluekite.example","currency":"USD"}'`)
-const routes = [
-  ['GET', '/v1/overview', 'Revenue, statuses and what is due next'], ['POST', '/v1/customers', 'Add a customer'], ['POST', '/v1/subscriptions', 'Start a subscription'],
-  ['POST', '/v1/subscriptions/:id/preview', 'See what a plan change would cost'], ['POST', '/v1/subscriptions/:id/change', 'Change plan or seats'], ['POST', '/v1/subscriptions/:id/cancel', 'Cancel now or at the period end'],
-  ['GET', '/v1/invoices', 'List invoices'], ['POST', '/v1/invoices/:id/pay', 'Try an open invoice again'], ['POST', '/v1/usage', 'Report usage, up to 100 at a time'], ['POST', '/v1/credit-notes', 'Correct an invoice'], ['POST', '/v1/webhook-endpoints', 'Add a webhook'], ['POST', '/v1/deliveries/:id/resend', 'Send a webhook again'],
-  ['POST', '/v1/clock/advance', 'Move the test clock'], ['GET', '/v1/ledger', 'Read the ledger'], ['GET', '/v1/events', 'Read what happened'],
-]
 </script>
 
 <template>
   <h1 class="text-3xl font-semibold">Developers</h1>
-  <p class="mt-2 max-w-2xl text-sm text-muted">Everything on these screens goes through the same API. Create a key and call it from your own code.</p>
+  <p class="mt-2 max-w-2xl text-sm text-muted">Everything on these screens goes through the same API. Create a key and call it from your own code. The <RouterLink to="/docs" class="link">API documentation</RouterLink> has every address with a working example.</p>
   <div class="mt-6 grid gap-8 lg:grid-cols-2">
     <section>
       <h2 class="mb-3 text-lg font-semibold">API keys</h2>
@@ -60,7 +54,6 @@ const routes = [
       <div class="mb-3 flex items-center justify-between gap-4"><h2 class="text-lg font-semibold">Try it</h2><CopyButton :text="example" label="Copy command" /></div>
       <pre class="code" tabindex="0">{{ example }}</pre>
       <p class="mt-3 text-sm text-muted">Send the same <code class="font-mono text-fg">Idempotency-Key</code> twice and you get the first answer back, not a second customer.</p>
-      <ul class="card mt-6 px-5"><li v-for="[method, path, text] in routes" :key="path" class="border-t border-line py-3 text-sm first:border-t-0"><p class="font-mono text-xs break-all"><span class="font-semibold text-accent">{{ method }}</span> {{ path }}</p><p class="mt-1 text-muted">{{ text }}</p></li></ul>
     </section>
   </div>
 </template>
