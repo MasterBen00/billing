@@ -1,6 +1,6 @@
 # Ledgerline: subscription billing platform
 
-Working name. Hosted on the second, empty Cloudflare account at a `workers.dev` address, with `billing.baniamin.com` redirecting to it. Status: **Stage 1 is built and tested on this computer. It is not deployed yet.**
+Working name. Hosted on the second, empty Cloudflare account at a `workers.dev` address, with `billing.baniamin.com` redirecting to it. Status: **Stage 1 is built and tested. It is live at [billing.baniamin.com](https://billing.baniamin.com).**
 
 ## Goal
 

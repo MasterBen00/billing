@@ -1,0 +1,10 @@
+// Sends billing.baniamin.com to Ledgerline. It lives in the MAIN Cloudflare account, where baniamin.com is.
+// Deploy by hand, signed in to that account: npx wrangler deploy -c redirect/wrangler.jsonc (from the project folder)
+{
+  "name": "billing-redirect",
+  "account_id": "bc4b2af2fd611195f0c9978e6c4b4e23",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": false,
+  "assets": { "directory": "./public" },
+  "routes": [{ "pattern": "billing.baniamin.com", "custom_domain": true }]
+}
