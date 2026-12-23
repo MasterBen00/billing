@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+import { DAY } from '../shared/limits'
+import { CARDS } from '../shared/types'
+import { route } from '../worker/routes'
+import { seed } from '../worker/seed'
+import { audit, open } from './harness'
+
+/** Small seeded generator, so a failure can be repeated. */
+function generator(seedValue: number) {
+  let s = seedValue
+  return (max: number) => {
+    s = (s + 0x6d2b79f5) | 0
+    let t = Math.imul(s ^ (s >>> 15), 1 | s)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) % max
+  }
+}
+
+describe('random use of the API', () => {
+  it.each(Array.from({ length: 40 }, (_, i) => i + 1))('keeps every rule, run %i', (run) => {
+    const w = open(Date.UTC(2027, 0, 28 + (run % 4), 7, 13))
+    seed(w.billing)
+    const pick = generator(run)
+    let accepted = 0
+    const post = (path: string, body: unknown = {}) => {
+      const before = w.dump()
+      try {
+        w.db.transaction(() => route(w.billing, { method: 'POST', path, query: {}, body }))
+        accepted++
+      } catch (error) {
+        if (!(error as { code?: string }).code) throw error
+        expect(w.dump()).toBe(before)
+      }
+    }
+    for (let step = 0; step < 150; step++) {
+      const sub = `sub_${pick(9) + 1}`
+      const plan = { priceId: `price_${pick(6) + 1}`, quantity: pick(3) ? 1 : pick(20) + 1 }
+      switch (pick(9)) {
+        case 0: post('/customers', { name: 'R', email: 'r@r.co', currency: pick(4) ? 'USD' : 'BDT' }); break
+        case 1: post('/subscriptions', { customerId: `cus_${pick(8) + 1}`, ...plan }); break
+        case 2: case 3: post(`/subscriptions/${sub}/change`, plan); break
+        case 4: if (!pick(3)) post(`/subscriptions/${sub}/cancel`, { when: pick(2) ? 'now' : 'period_end' }); else post(`/subscriptions/${sub}/resume`); break
+        case 5: post(`/customers/cus_${pick(8) + 1}/card`, { card: CARDS[pick(4)] ?? 'ok' }); break
+        case 6: post(`/invoices/inv_${pick(60) + 1}/pay`); break
+        default: w.moveTo(w.billing.clock().now + 1 + pick(25 * DAY))
+      }
+      expect(audit(w), `run ${run}, step ${step}`).toEqual([])
+    }
+    expect(accepted).toBeGreaterThan(20)
+  })
+})

@@ -1,0 +1,33 @@
+import { createApp } from 'vue'
+import { createRouter, createWebHistory } from 'vue-router'
+import './style.css'
+import App from './App.vue'
+import Landing from './pages/Landing.vue'
+
+const title = (text: string) => ({ title: text })
+const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', component: Landing },
+    {
+      path: '/app',
+      component: () => import('./pages/Shell.vue'),
+      children: [
+        { path: '', component: () => import('./pages/Overview.vue'), meta: title('Overview') },
+        { path: 'customers', component: () => import('./pages/Customers.vue'), meta: title('Customers') },
+        { path: 'customers/:id', component: () => import('./pages/Customer.vue'), meta: title('Customer') },
+        { path: 'plans', component: () => import('./pages/Plans.vue'), meta: title('Plans') },
+        { path: 'invoices', component: () => import('./pages/Invoices.vue'), meta: title('Invoices') },
+        { path: 'invoices/:id', component: () => import('./pages/Invoice.vue'), meta: title('Invoice') },
+        { path: 'ledger', component: () => import('./pages/Ledger.vue'), meta: title('Ledger') },
+        { path: 'developers', component: () => import('./pages/Developers.vue'), meta: title('Developers') },
+      ],
+    },
+    { path: '/:path(.*)*', redirect: '/' },
+  ],
+  scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? undefined : { top: 0 }),
+})
+router.afterEach((to) => {
+  document.title = to.meta.title ? `${to.meta.title as string} · Ledgerline` : 'Ledgerline · Subscription billing you can fast-forward'
+})
+createApp(App).use(router).mount('#app')

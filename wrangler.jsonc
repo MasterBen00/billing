@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ledgerline",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+
+  // Lets a bare `npx wrangler deploy` (Cloudflare's Git builds) work from a clean checkout.
+  "build": { "command": "npm run build:only" },
+
+  "assets": {
+    "directory": "./dist/client",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/v1/*"]
+  },
+
+  // Workspace: all billing data of one workspace. Allowance: the shared daily write budget.
+  "durable_objects": {
+    "bindings": [
+      { "name": "WORKSPACE", "class_name": "Workspace" },
+      { "name": "ALLOWANCE", "class_name": "Allowance" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Workspace", "Allowance"] }],
+
+  "ratelimits": [
+    // new demos, per client IP
+    { "name": "DEMO_LIMITER", "namespace_id": "6101", "simple": { "limit": 5, "period": 60 } },
+    // API calls, per workspace
+    { "name": "API_LIMITER", "namespace_id": "6102", "simple": { "limit": 200, "period": 60 } }
+  ]
+}
