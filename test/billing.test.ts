@@ -65,10 +65,11 @@ describe('repeats and crashes', () => {
     const target = w.billing.clock().now + 360 * DAY
     w.billing.startClock(target)
     for (;;) {
-      const due = w.sqlite.prepare('SELECT id, next_at FROM subscriptions WHERE next_at <= ? ORDER BY next_at, id LIMIT 1').get(target) as { id: number; next_at: number } | undefined
+      const due = w.sqlite.prepare(`SELECT * FROM (SELECT id, next_retry_at AS at, 1 AS retry FROM invoices UNION ALL SELECT id, next_at, 0 FROM subscriptions)
+        WHERE at <= ? ORDER BY at, retry DESC, id LIMIT 1`).get(target) as { id: number; at: number; retry: number } | undefined
       if (!w.db.transaction(() => w.billing.stepClock())) break
       const before = w.dump()
-      if (due) w.db.transaction(() => w.billing.renew(due.id, due.next_at))
+      if (due) w.db.transaction(() => due.retry ? w.billing.retry(due.id, due.at) : w.billing.renew(due.id, due.at))
       expect(w.dump()).toBe(before)
     }
     expect(audit(w)).toEqual([])
@@ -102,7 +103,7 @@ describe('repeats and crashes', () => {
   })
   it('lets the database refuse a second invoice for one period and edits to final records', () => {
     subscribe(basic)
-    expect(() => w.sqlite.exec('INSERT INTO invoices SELECT 99, customer_id, subscription_id, currency, reason, status, lines, total, credit_applied, amount_due, period_start, created_at, paid_at FROM invoices')).toThrow(/UNIQUE/)
+    expect(() => w.sqlite.exec('INSERT INTO invoices SELECT 99, customer_id, subscription_id, currency, reason, status, lines, total, credit_applied, amount_due, period_start, created_at, paid_at, 0, 0, NULL FROM invoices')).toThrow(/UNIQUE/)
     expect(() => w.sqlite.exec('UPDATE invoices SET total = 1')).toThrow(/cannot be edited/)
     expect(() => w.sqlite.exec('UPDATE ledger SET amount = 1')).toThrow(/cannot be edited/)
     expect(() => w.sqlite.exec('DELETE FROM ledger')).toThrow(/cannot be deleted/)
@@ -175,7 +176,7 @@ describe('payments and cancelling', () => {
   it('goes overdue, recovers after the card is fixed and keeps its billing day', () => {
     const { id, customerId } = subscribe(basic)
     w.billing.setCard(customerId, 'declined')
-    w.moveTo(Date.UTC(2027, 1, 3))
+    w.moveTo(Date.UTC(2027, 1, 1))
     expect(w.billing.subscription(id).status).toBe('past_due')
     const invoice = invoices()[1]!
     expect(w.billing.payInvoice(invoice.id)).toMatchObject({ status: 'open', payments: [{ status: 'failed' }, { status: 'failed' }] })
@@ -185,12 +186,15 @@ describe('payments and cancelling', () => {
     expect(w.billing.subscription(id)).toMatchObject({ status: 'active', periodEnd: Date.UTC(2027, 2, 1) })
     expect(audit(w)).toEqual([])
   })
-  it('stops after one unpaid period and starts fresh when paid', () => {
+  it('retries after 1, 3 and 7 days, then stops and starts fresh when paid', () => {
     const { id, customerId } = subscribe(basic)
     w.billing.setCard(customerId, 'insufficient_funds')
     w.moveTo(Date.UTC(2027, 5, 10))
     expect(w.billing.subscription(id).status).toBe('unpaid')
     expect(invoices()).toHaveLength(2)
+    const day = (n: number) => Date.UTC(2027, 1, 1) + n * DAY
+    expect(w.billing.invoice(invoices()[1]!.id).payments.map((p) => p.createdAt)).toEqual([day(0), day(1), day(3), day(7)])
+    expect(w.billing.events({}).data.find((e) => e.type === 'subscription.unpaid')!.createdAt).toBe(day(7))
     w.billing.setCard(customerId, 'ok')
     w.billing.payInvoice(invoices()[1]!.id)
     expect(w.billing.subscription(id)).toMatchObject({ status: 'active', periodStart: Date.UTC(2027, 5, 10), periodEnd: Date.UTC(2027, 6, 10) })
@@ -225,8 +229,8 @@ describe('sample workspace', () => {
   it('opens with history and a renewal that is about to fail', () => {
     seed(w.billing)
     expect(audit(w)).toEqual([])
-    expect(w.billing.overview().statuses).toMatchObject({ trialing: 1, active: 4 })
-    w.moveTo(w.billing.clock().now + 31 * DAY)
+    expect(w.billing.overview().statuses).toMatchObject({ trialing: 1, active: 5 })
+    w.moveTo(w.billing.clock().now + 17 * DAY)
     expect(w.billing.overview().statuses).toMatchObject({ trialing: 0, past_due: 1 })
     expect(w.billing.events({}).data.some((e) => e.type === 'payment.failed' && e.summary.startsWith(formatMoney(9900, 'USD')))).toBe(true)
   })

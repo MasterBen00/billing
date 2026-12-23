@@ -1,6 +1,6 @@
 # Ledgerline: subscription billing platform
 
-Working name. Hosted on the second, empty Cloudflare account at a `workers.dev` address, with `billing.baniamin.com` redirecting to it. Status: **Stage 1 is built and tested. It is live at [billing.baniamin.com](https://billing.baniamin.com).**
+Working name. Hosted on the second, empty Cloudflare account at a `workers.dev` address, with `billing.baniamin.com` redirecting to it. Status: **Stages 1 and 2 are live at [billing.baniamin.com](https://billing.baniamin.com).**
 
 ## Goal
 
@@ -33,16 +33,16 @@ Vue app / Java starter / curl
             |
      Worker (Hono API)
        |            |
-      D1         one Durable Object per workspace
-  accounts,      SQLite: customers, invoices, ledger, events, jobs
-  sessions,      one alarm: wakes for the next due job
+  Accounts       one Durable Object per workspace
+  object:        SQLite: customers, invoices, ledger, events, webhooks
+  sessions,      one alarm: wakes for the next webhook or clock step
   members                   |
                     signed webhooks to the customer's app
 ```
 
 - **One Durable Object per workspace** holds all of its billing data. The invoice, ledger entries and webhook event are saved together or not at all.
-- **No scheduled job needed.** A Durable Object has one alarm, so renewals, card retries and webhook retries go in a `jobs` table and the alarm is always set to the earliest one.
-- **D1** holds only accounts, sessions and team membership. This is the first of the 10 databases allowed on the second account.
+- **No scheduled job needed.** A Durable Object has one alarm, always set to the earliest webhook, clock step or deletion.
+- **One `Accounts` object** holds only accounts, sessions and team membership.
 - **API keys** contain the workspace id and a secret. Only a hash of the secret is stored.
 
 ## Data model (per workspace)
@@ -99,7 +99,7 @@ Webhooks are signed with HMAC-SHA256 over the timestamp and body. A failed deliv
 
 Free allowances that matter: 100,000 requests and 100,000 rows written a day in Durable Objects, 5 GB of storage in total and 1 GB per object. The second account has no other projects, so Ledgerline gets all of it and cannot affect the existing apps. Sources: [pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/), [limits](https://developers.cloudflare.com/durable-objects/platform/limits/).
 
-- **Rows written run out first.** Measured in Stage 1: 140 rows for the sample data and about 12 for each renewal, so a simulated year of a full sample demo writes about 700.
+- **Rows written run out first.** Measured in Stage 2: 170 rows for the sample data, about 750 for a simulated year of it, and about 4 for each webhook.
 - **Limits per demo:** 10 customers, 12 months per clock movement and 6,000 rows in total. Demos reserve rows from a shared 85,000 a day and become read-only when it runs out. That is roughly 170 demos a day with some activity, or about 14 that each use their whole limit.
 - **Clock moves run in small batches**, so a long jump continues through the alarm instead of hitting a processing limit.
 - When the allowance is used up, the site says so and stays readable where possible.
@@ -107,9 +107,8 @@ Free allowances that matter: 100,000 requests and 100,000 rows written a day in 
 ## Hosting on the second account
 
 - Connect the GitHub repository in the second account's dashboard, so each push builds and deploys there. This computer stays signed in to the main account.
-- The build applies database migrations before it deploys.
 - `baniamin.com` stays in the main account. A redirect rule there sends `billing.baniamin.com` to the app, because a domain cannot point directly at a Worker in another account.
-- Before opening sign-up, check Cloudflare's self-serve terms on using more than one free account.
+- Cloudflare's self-serve terms were read in December 2026. They do not limit a person to one free account, but section 2.2.1(c) forbids using the service in a way intended to get around usage limits. Ledgerline keeps itself inside one account's free limits.
 
 ## Security
 
@@ -125,7 +124,7 @@ Each stage is deployable.
 **Stage 1: Core (built).** Demo workspaces, API keys, plans, customers, subscriptions, trials, proration, invoices, ledger, test clock, sample demo.
 Done when: a 12-month run gives the expected invoices, the ledger balances, and running every job twice changes nothing.
 
-**Stage 2: Reliability.** Accounts and sign-up (with D1), failed-payment retries, webhooks and resend, usage-based prices, coupons, credit notes, roles, audit log.
+**Stage 2: Reliability (built).** Accounts and sign-up, failed-payment retries, webhooks and resend, usage-based prices, coupons, credit notes, roles, audit log.
 Done when: a receiver that is down for an hour still gets every event, and repeated usage is counted once.
 
 **Stage 3: Showcase.** Customer portal, API documentation, Spring Boot starter with a sample app, guided demo, portfolio entry.
@@ -138,6 +137,13 @@ Done when: a new Spring Boot app can create a subscription and verify a webhook 
 - One price and quantity per subscription, and no `jobs` table: the next renewal date on the subscription is the schedule.
 - A failed renewal waits for the visitor to fix the card. Automatic retries come in Stage 2.
 
+### What changed while building Stage 2
+
+- Accounts live in a Durable Object instead of D1. It needs no database to be created first, checks and changes stay in one place, and the free limits are ample for 2,000 accounts.
+- Saved workspaces are also in test mode, with their own daily limit, and are deleted after 90 days without use.
+- Invitations are links that the owner sends, because no email is collected.
+- Audit entries for billing changes are saved together with the change. Team changes are written just after, because they happen in another object.
+
 ## Testing
 
 - Exact-value tests for proration: month ends, leap years, time zones, upgrades and downgrades on the same day.
@@ -147,7 +153,7 @@ Done when: a new Spring Boot app can create a subscription and verify a webhook 
 
 ## Stack
 
-Vue 3, Vite, TypeScript, Tailwind, Hono, Durable Objects with SQLite, D1 and Vitest: the same tools as Endpoints. The starter is Java 21 and Spring Boot, in its own repository.
+Vue 3, Vite, TypeScript, Tailwind, Hono, Durable Objects with SQLite and Vitest: the same tools as Endpoints. The starter is Java 21 and Spring Boot, in its own repository.
 
 ## Decisions for you
 

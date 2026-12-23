@@ -5,14 +5,14 @@ import type { Currency } from '../../shared/money'
 import type { Card } from '../../shared/types'
 import { api } from '../lib/api'
 import { money, seats } from '../lib/format'
-import { act, useData } from '../lib/state'
+import { act, canEdit, useData } from '../lib/state'
 import Modal from '../components/Modal.vue'
 import StatusPill from '../components/StatusPill.vue'
 
 const router = useRouter()
 const { data, error } = useData(async () => {
   const [customers, subscriptions] = await Promise.all([api.customers(), api.subscriptions()])
-  return customers.map((c) => ({ ...c, subscription: subscriptions.find((s) => s.customerId === c.id && s.status !== 'canceled') ?? subscriptions.find((s) => s.customerId === c.id) }))
+  return customers.map((c) => ({ ...c, subscription: subscriptions.find((s) => s.customerId === c.id && (s.status === 'past_due' || s.status === 'unpaid')) ?? subscriptions.find((s) => s.customerId === c.id && s.status !== 'canceled') ?? subscriptions.find((s) => s.customerId === c.id) }))
 })
 const modal = ref<InstanceType<typeof Modal>>()
 const form = reactive({ name: '', email: '', currency: 'USD' as Currency, card: 'ok' as Card })
@@ -29,7 +29,7 @@ async function create() {
 <template>
   <div class="flex items-center justify-between gap-4">
     <h1 class="text-3xl font-semibold">Customers</h1>
-    <button class="btn btn-primary" @click="modal?.open()">Add customer</button>
+    <button v-if="canEdit" class="btn btn-primary" @click="modal?.open()">Add customer</button>
   </div>
   <p v-if="error" class="mt-4 text-danger">{{ error }}</p>
   <div v-if="data" class="card mt-5 overflow-x-auto">

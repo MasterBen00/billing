@@ -25,7 +25,7 @@ async function loadMore() {
     more.value = page.hasMore
   } catch (e) { await act(() => Promise.reject(e)) }
 }
-const reasons = { start: 'New period', renewal: 'Renewal', change: 'Plan change' }
+const reasons = { start: 'New period', renewal: 'Renewal', change: 'Plan change', usage: 'Usage' }
 </script>
 
 <template>

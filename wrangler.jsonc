@@ -16,18 +16,26 @@
   },
 
   // Workspace: all billing data of one workspace. Allowance: the shared daily write budget.
+  // Accounts: sign-in and teams. PasswordHasher: slow hashing, stores nothing.
   "durable_objects": {
     "bindings": [
       { "name": "WORKSPACE", "class_name": "Workspace" },
-      { "name": "ALLOWANCE", "class_name": "Allowance" }
+      { "name": "ALLOWANCE", "class_name": "Allowance" },
+      { "name": "ACCOUNTS", "class_name": "Accounts" },
+      { "name": "PASSWORD_HASHER", "class_name": "PasswordHasher" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Workspace", "Allowance"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Workspace", "Allowance"] },
+    { "tag": "v2", "new_sqlite_classes": ["Accounts", "PasswordHasher"] }
+  ],
 
   "ratelimits": [
     // new demos, per client IP
     { "name": "DEMO_LIMITER", "namespace_id": "6101", "simple": { "limit": 5, "period": 60 } },
     // API calls, per workspace
-    { "name": "API_LIMITER", "namespace_id": "6102", "simple": { "limit": 200, "period": 60 } }
+    { "name": "API_LIMITER", "namespace_id": "6102", "simple": { "limit": 200, "period": 60 } },
+    // sign-up, sign-in and invitations, per client IP
+    { "name": "AUTH_LIMITER", "namespace_id": "6103", "simple": { "limit": 15, "period": 60 } }
   ]
 }

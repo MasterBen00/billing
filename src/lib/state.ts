@@ -1,10 +1,15 @@
-import { onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
-import type { BillingEvent, Clock } from '../../shared/types'
-import { api, ApiError } from './api'
+import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
+import type { BillingEvent, Clock, Me, Role } from '../../shared/types'
+import { api, ApiError, current } from './api'
 import { notify } from './toast'
 
 export const clock = ref<Clock | null>(null)
 export const ended = ref(false)
+export const me = ref<Me | null>(null)
+/** A demo visitor owns their demo. */
+export const role = computed<Role | null>(() => (current ? me.value?.workspaces.find((w) => w.id === current)?.role ?? null : 'owner'))
+export const canEdit = computed(() => role.value !== null && role.value !== 'viewer')
+export async function loadMe() { try { me.value = await api.me() } catch (error) { fail(error) } }
 /** What the last clock move did, newest first. Null when there is nothing to show. */
 export const happened = shallowRef<{ from: number; to: number; events: BillingEvent[]; more: boolean } | null>(null)
 /** Goes up whenever data may have changed, so open screens load again. */
@@ -48,7 +53,7 @@ export async function moveClock(move: { by: 'day' | 'week' | 'month' } | { to: n
     }
     const events = await api.events({ after: last })
     happened.value = { from: from.now, to: now.now, events: events.data, more: events.hasMore }
-    if (target !== null && now.now < target) notify('The clock stopped early because this demo reached a limit.', 'error')
+    if (target !== null && now.now < target) notify('The clock stopped early because this workspace reached a limit.', 'error')
   })
 }
 

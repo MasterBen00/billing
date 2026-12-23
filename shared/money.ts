@@ -13,6 +13,13 @@ export function prorate(amount: number, part: number, whole: number): number {
   return Number((BigInt(amount) * BigInt(part) * 2n + w) / (w * 2n))
 }
 
+/** amount for every `per` units × units, rounded half up. */
+export function rate(amount: number, units: number, per: number): number {
+  if (![amount, units, per].every(Number.isSafeInteger) || amount < 0 || units < 0 || per <= 0) throw new RangeError('rate needs whole numbers')
+  const p = BigInt(per)
+  return Number((BigInt(amount) * BigInt(units) * 2n + p) / (p * 2n))
+}
+
 export function formatMoney(amount: number, currency: string): string {
   const abs = Math.abs(amount)
   const units = Math.floor(abs / 100).toLocaleString('en-US')

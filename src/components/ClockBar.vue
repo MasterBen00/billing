@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { clock, happened, moveClock } from '../lib/state'
+import { canEdit, clock, happened, moveClock } from '../lib/state'
 import { formatDate, formatDateTime } from '../lib/format'
 import EventList from './EventList.vue'
 
 defineProps<{ names: Map<string, string> }>()
 const busy = ref(false)
 const moving = computed(() => busy.value || clock.value?.target != null)
+const stuck = computed(() => moving.value || !canEdit.value)
 async function move(to: Parameters<typeof moveClock>[0]) {
   busy.value = true
   await moveClock(to)
@@ -22,11 +23,11 @@ async function move(to: Parameters<typeof moveClock>[0]) {
         <p class="font-display text-xl font-semibold" aria-live="polite">{{ clock ? formatDateTime(clock.now) : '…' }} <span class="text-sm font-normal text-muted">UTC</span></p>
       </div>
       <div class="flex flex-wrap gap-2" role="group" aria-label="Move the clock forward">
-        <button class="btn btn-ghost btn-sm" :disabled="moving" @click="move({ by: 'day' })">+1 day</button>
-        <button class="btn btn-ghost btn-sm" :disabled="moving" @click="move({ by: 'week' })">+1 week</button>
-        <button class="btn btn-ghost btn-sm" :disabled="moving" @click="move({ by: 'month' })">+1 month</button>
-        <button class="btn btn-primary btn-sm" :disabled="moving || !clock?.nextRenewal" @click="clock?.nextRenewal && move({ to: clock.nextRenewal })">
-          {{ moving ? 'Moving…' : clock?.nextRenewal ? `To next renewal, ${formatDate(clock.nextRenewal)}` : 'No renewals due' }}
+        <button class="btn btn-ghost btn-sm" :disabled="stuck" @click="move({ by: 'day' })">+1 day</button>
+        <button class="btn btn-ghost btn-sm" :disabled="stuck" @click="move({ by: 'week' })">+1 week</button>
+        <button class="btn btn-ghost btn-sm" :disabled="stuck" @click="move({ by: 'month' })">+1 month</button>
+        <button class="btn btn-primary btn-sm" :disabled="stuck || !clock?.nextDue" @click="clock?.nextDue && move({ to: clock.nextDue })">
+          {{ moving ? 'Moving…' : clock?.nextDue ? `To next event, ${formatDate(clock.nextDue)}` : 'Nothing is due' }}
         </button>
       </div>
     </div>
