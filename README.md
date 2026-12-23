@@ -15,7 +15,7 @@ A subscription billing service in test mode. Visitors get a private workspace wi
 - A REST API with keys and `Idempotency-Key`, used by the app itself, with documentation at `/docs`.
 - A page where a customer manages their own plan, opened with a link that works for an hour.
 - A guided tour of the demo.
-- A Spring Boot starter and sample app in [`java`](java/README.md).
+- A [Spring Boot library and sample app](https://github.com/MasterBen00/ledgerline-spring-boot-starter), in a repository of its own.
 
 ## How it works
 
@@ -43,7 +43,7 @@ Only public HTTPS names are accepted, never IP addresses. Redirects are not foll
 
 ### API documentation
 
-`shared/docs.ts` describes every address. Its test runs each example against the real code and writes the answers to `src/lib/examples.json`, which the page and the Java tests read. After changing the API, run `npx vitest run test/docs.test.ts -u` and check the difference.
+`shared/docs.ts` describes every address. Its test runs each example against the real code and writes the answers to `src/lib/examples.json`, which the page reads. After changing the API, run `npx vitest run test/docs.test.ts -u` and check the difference. Then copy the file to `src/test/resources/api-examples.json` in the Java library, whose tests read it too.
 
 ### Rules worth knowing
 

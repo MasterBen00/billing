@@ -4,7 +4,7 @@ import { LIMITS, WEBHOOK_RETRY_MINUTES } from '../../shared/limits'
 import { ERRORS, GROUPS, type Endpoint } from '../../shared/docs'
 import { EVENT_TYPES } from '../../shared/types'
 import examples from '../lib/examples.json'
-import { VERIFY_NODE } from '../lib/samples'
+import { LIBRARY, SPRING_CODE, SPRING_POM, VERIFY_NODE } from '../lib/samples'
 import CopyButton from '../components/CopyButton.vue'
 import LogoMark from '../components/LogoMark.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
@@ -19,7 +19,7 @@ const curl = (e: Endpoint) => [
 const start = `curl ${location.origin}/v1/customers \\
   -H "Authorization: Bearer $LEDGERLINE_KEY"`
 const wait = (minutes: number) => (minutes < 60 ? `${minutes} minutes`.replace(/^1 minutes/, '1 minute') : `${minutes / 60} hours`)
-const guides = [['start', 'Getting started'], ['errors', 'Errors'], ['repeat', 'Safe repeats'], ['lists', 'Lists, money and time'], ['receive', 'Receiving webhooks']] as const
+const guides = [['start', 'Getting started'], ['errors', 'Errors'], ['repeat', 'Safe repeats'], ['lists', 'Lists, money and time'], ['receive', 'Receiving webhooks'], ['spring', 'Spring Boot']] as const
 // The page is loaded on demand, after the browser has already looked for the #place.
 // Fonts change the height of the page, so they come first.
 onMounted(async () => { await document.fonts.ready; if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView() })
@@ -80,6 +80,15 @@ onMounted(async () => { await document.fonts.ready; if (location.hash) document.
           <div class="mt-4 flex items-start gap-3"><pre class="code flex-1" tabindex="0">{{ VERIFY_NODE }}</pre><CopyButton :text="VERIFY_NODE" label="Copy code" icon-only /></div>
           <h3 class="mt-6 font-semibold">Event types</h3>
           <ul class="mt-2 grid gap-1 font-mono text-xs text-muted sm:grid-cols-2"><li v-for="t in EVENT_TYPES" :key="t">{{ t }}</li></ul>
+        </section>
+
+        <section id="spring" class="mt-12">
+          <h2 class="text-2xl font-semibold">Spring Boot</h2>
+          <p class="mt-3 max-w-2xl leading-relaxed text-muted">The <a :href="LIBRARY" class="link" target="_blank" rel="noopener">Ledgerline library for Spring Boot</a> has a client that repeats failed requests safely, and checks webhooks for you. It needs Java 17 or newer and Spring Boot 4.2. Add both parts to your <code class="font-mono text-sm text-fg">pom.xml</code>, the first inside <code class="font-mono text-sm text-fg">repositories</code> and the second inside <code class="font-mono text-sm text-fg">dependencies</code>:</p>
+          <div class="mt-4 flex items-start gap-3"><pre class="code flex-1" tabindex="0">{{ SPRING_POM }}</pre><CopyButton :text="SPRING_POM" label="Copy dependency" icon-only /></div>
+          <p class="mt-4 max-w-2xl leading-relaxed text-muted">Set <code class="font-mono text-sm text-fg">LEDGERLINE_API_KEY</code> and, for webhooks, <code class="font-mono text-sm text-fg">LEDGERLINE_WEBHOOK_SECRET</code>. Then use it like this:</p>
+          <div class="mt-4 flex items-start gap-3"><pre class="code flex-1" tabindex="0">{{ SPRING_CODE }}</pre><CopyButton :text="SPRING_CODE" label="Copy code" icon-only /></div>
+          <p class="mt-4 max-w-2xl leading-relaxed text-muted">The library comes with a sample app and steps to run it.</p>
         </section>
 
         <section v-for="g in GROUPS" :id="g.id" :key="g.id" class="mt-16 border-t border-line pt-10">

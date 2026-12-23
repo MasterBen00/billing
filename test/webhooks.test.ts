@@ -145,7 +145,7 @@ describe('addresses', () => {
   ])('refuses %s', (url) => expect(urlProblem(url)).toBeTruthy())
 })
 
-/** The same values are in the Java starter's WebhookTest. */
+/** The same values are in WebhookTest of the Java library, ledgerline-spring-boot-starter. */
 it('signs the way the Java starter checks', async () => {
   expect(await sign('whsec_shared', 1_800_000_000, '{"id":"evt_1","summary":"৳99"}')).toBe('t=1800000000,v1=00f6cf576341161a4ee681fd6d92d06f4a9a602693463791a91f9a80f39dcdc7')
 })

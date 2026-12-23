@@ -147,9 +147,9 @@ Done when: a new Spring Boot app can create a subscription and verify a webhook 
 ### What changed while building Stage 3
 
 - The API documentation is a page in the app, written as data. A test checks that it covers every address and makes its example answers with the real code.
-- The Java client reads those same examples in its tests, so the two cannot drift apart.
+- The Java client's tests read a copy of those same examples.
 - A customer portal link keeps its secret after the `#`, works for an hour and reaches one customer only. A customer can cancel at the period end but not at once.
-- The starter is not on Maven Central. It is installed from the `java` folder.
+- The starter is in [its own public repository](https://github.com/MasterBen00/ledgerline-spring-boot-starter) and is downloaded through JitPack.
 
 ## Testing
 
@@ -160,7 +160,7 @@ Done when: a new Spring Boot app can create a subscription and verify a webhook 
 
 ## Stack
 
-Vue 3, Vite, TypeScript, Tailwind, Hono, Durable Objects with SQLite and Vitest: the same tools as Endpoints. The starter is Java 21 and Spring Boot, in its own repository.
+Vue 3, Vite, TypeScript, Tailwind, Hono, Durable Objects with SQLite and Vitest: the same tools as Endpoints. The starter is Java 17 and Spring Boot, in its own repository.
 
 ## Decisions for you
 
