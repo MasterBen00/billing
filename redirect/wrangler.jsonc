@@ -1,5 +1,5 @@
 // Sends billing.baniamin.com to Ledgerline. It lives in the MAIN Cloudflare account, where baniamin.com is.
-// Deploy by hand, signed in to that account: npx wrangler deploy -c redirect/wrangler.jsonc (from the project folder)
+// That account builds it from the folder redirect on every push to main. By hand: npx wrangler deploy -c redirect/wrangler.jsonc
 {
   "name": "billing-redirect",
   "account_id": "bc4b2af2fd611195f0c9978e6c4b4e23",
