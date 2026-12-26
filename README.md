@@ -66,3 +66,7 @@ npm run dev
 npm test
 npm run build
 ```
+
+## Licence
+
+The code is open source under the [MIT licence](LICENSE).
